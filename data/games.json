@@ -1,7 +1,62 @@
 {
  "games": [
-  { "id": "vanguard", "name": "Cardfight!! Vanguard", "file": "data/cards-vanguard.json",
+  { "id": "vanguard", "name": "Cardfight!! Vanguard", "short": "Vanguard", "file": "data/cards-vanguard.json",
+    "groupBy": "vanguard", "stripName": "^Cardfight!! Vanguard\\s*",
+    "filters": [
+      { "key": "nation", "label": "Nation", "split": " / " },
+      { "key": "grade", "label": "Grade", "sort": "num", "prefix": "Grade " },
+      { "key": "rarity", "label": "Rareté" }
+    ],
+    "fields": [["nation", "Nation"], ["grade", "Grade"], ["race", "Race"], ["power", "Puissance"], ["shield", "Bouclier"], ["trigger", "Déclencheur"], ["rarity", "Rareté"], ["regulation", "Format"]],
     "official": { "en": "https://en.cf-vanguard.com/cardlist/?cardno=", "jp": "https://cf-vanguard.com/cardlist/?cardno=" },
-    "notice": "Card images etc. used on this website are used in accordance with the guidelines from the Cardfight!! Vanguard Official Website (http://cf-vanguard.com/). Reuse of the corresponding images (reproduction, distribution, etc.) is prohibited. ©bushiroad All Rights Reserved." }
+    "notice": "Card images etc. used on this website are used in accordance with the guidelines from the Cardfight!! Vanguard Official Website (http://cf-vanguard.com/). Reuse of the corresponding images (reproduction, distribution, etc.) is prohibited. ©bushiroad All Rights Reserved." },
+
+  { "id": "weiss", "name": "Weiß Schwarz", "short": "Weiß Schwarz", "file": "data/cards-weiss.json",
+    "groupBy": "serie", "groupSort": "alpha",
+    "filters": [
+      { "key": "color", "label": "Couleur" },
+      { "key": "level", "label": "Niveau", "sort": "num", "prefix": "Niveau " },
+      { "key": "type", "label": "Type" },
+      { "key": "trigger", "label": "Déclencheur" },
+      { "key": "rarity", "label": "Rareté" }
+    ],
+    "fields": [["type", "Type"], ["side", "Côté"], ["color", "Couleur"], ["level", "Niveau"], ["cost", "Coût"], ["power", "Puissance"], ["soul", "Âme"], ["trigger", "Déclencheur"], ["rarity", "Rareté"]],
+    "official": { "en": "https://en.ws-tcg.com/cardlist/?cardno={no}" },
+    "notice": "Weiß Schwarz card images and data come from the official website (en.ws-tcg.com). ©bushiroad All Rights Reserved. Each title belongs to its respective copyright holders." },
+
+  { "id": "hololive", "name": "hololive OFFICIAL CARD GAME", "short": "hololive", "file": "data/cards-hololive.json",
+    "groupBy": "category",
+    "filters": [
+      { "key": "type", "label": "Type" },
+      { "key": "color", "label": "Couleur" },
+      { "key": "bloom", "label": "Niveau Bloom" },
+      { "key": "tags", "label": "Étiquette" },
+      { "key": "rarity", "label": "Rareté" }
+    ],
+    "fields": [["number", "Numéro"], ["type", "Type"], ["color", "Couleur"], ["bloom", "Niveau Bloom"], ["hp", "PV"], ["life", "Vie"], ["baton", "Relais (Baton Pass)"], ["tags", "Étiquettes"], ["rarity", "Rareté"]],
+    "official": { "en": "https://en.hololive-official-cardgame.com/cardlist/?id={oid}" },
+    "notice": "hololive OFFICIAL CARD GAME card images and data come from the official English website (en.hololive-official-cardgame.com). © COVER Corp. Cartable TCG is an unofficial fan site." },
+
+  { "id": "pokemon", "name": "Pokémon TCG", "short": "Pokémon", "file": "data/cards-pokemon.json",
+    "groupBy": "serie",
+    "filters": [
+      { "key": "category", "label": "Catégorie" },
+      { "key": "types", "label": "Type d'énergie" },
+      { "key": "rarity", "label": "Rareté" }
+    ],
+    "fields": [["number", "Numéro"], ["category", "Catégorie"], ["types", "Type d'énergie"], ["rarity", "Rareté"]],
+    "notice": "Pokémon and Pokémon card images are © Nintendo, Creatures Inc., GAME FREAK inc. and The Pokémon Company. Cartable TCG is an unofficial fan site, not produced, endorsed or affiliated with them. Card data from TCGdex (tcgdex.dev)." },
+
+  { "id": "riftbound", "name": "Riftbound", "short": "Riftbound", "file": "data/cards-riftbound.json",
+    "groupBy": "category",
+    "filters": [
+      { "key": "type", "label": "Type" },
+      { "key": "domain", "label": "Domaine" },
+      { "key": "energy", "label": "Énergie", "sort": "num" },
+      { "key": "variant", "label": "Version" },
+      { "key": "rarity", "label": "Rareté" }
+    ],
+    "fields": [["number", "Numéro"], ["type", "Type"], ["domain", "Domaine"], ["energy", "Énergie"], ["might", "Force"], ["power", "Puissance"], ["variant", "Version"], ["tags", "Étiquettes"], ["rarity", "Rareté"]],
+    "notice": "Cartable TCG was created under Riot Games' \"Legal Jibber Jabber\" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project. Card data from Riftcodex (unofficial community database)." }
  ]
 }
