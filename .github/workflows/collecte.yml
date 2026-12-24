@@ -1,0 +1,95 @@
+# Collecte automatique des cartes, chaque lundi vers 3 h (heure du Québec).
+# On peut aussi la lancer à la main : onglet Actions > « Collecte des cartes » > Run workflow.
+name: Collecte des cartes
+
+on:
+  schedule:
+    - cron: "17 8 * * 1"
+  workflow_dispatch:
+    inputs:
+      jeu:
+        description: "Jeu à collecter"
+        type: choice
+        default: tous
+        options: [tous, vanguard, weiss, hololive, pokemon, riftbound]
+      tout:
+        description: "Tout recollecter (sinon : seulement les nouveautés)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collecte
+  cancel-in-progress: false
+
+jobs:
+  collecte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      JEU: ${{ inputs.jeu || 'tous' }}
+      REFRESH: ${{ inputs.tout && '--refresh' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Préparer les enregistrements
+        run: |
+          git config user.name "Collecte automatique"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cat > /tmp/save.sh <<'SH'
+          set -e
+          git add data/
+          if git diff --cached --quiet; then echo "Aucun changement pour $1."; exit 0; fi
+          git commit -q -m "Cartes $1 mises à jour ($(date -u +%Y-%m-%d))"
+          git pull -q --rebase origin "${GITHUB_REF_NAME}"
+          git push -q
+          echo "Changements de $1 enregistrés."
+          SH
+
+      - name: Riftbound
+        if: env.JEU == 'tous' || env.JEU == 'riftbound'
+        continue-on-error: true
+        run: node scripts/collecte-riftbound.mjs
+      - name: Enregistrer Riftbound
+        if: always() && (env.JEU == 'tous' || env.JEU == 'riftbound')
+        run: bash /tmp/save.sh Riftbound
+
+      - name: Pokémon
+        if: env.JEU == 'tous' || env.JEU == 'pokemon'
+        continue-on-error: true
+        run: node scripts/collecte-pokemon.mjs
+      - name: Enregistrer Pokémon
+        if: always() && (env.JEU == 'tous' || env.JEU == 'pokemon')
+        run: bash /tmp/save.sh Pokémon
+
+      - name: hololive
+        if: env.JEU == 'tous' || env.JEU == 'hololive'
+        continue-on-error: true
+        run: node scripts/collecte-hololive.mjs $REFRESH
+      - name: Enregistrer hololive
+        if: always() && (env.JEU == 'tous' || env.JEU == 'hololive')
+        run: bash /tmp/save.sh hololive
+
+      - name: Cardfight!! Vanguard
+        if: env.JEU == 'tous' || env.JEU == 'vanguard'
+        continue-on-error: true
+        run: node scripts/collecter-cartes.mjs $REFRESH
+      - name: Enregistrer Vanguard
+        if: always() && (env.JEU == 'tous' || env.JEU == 'vanguard')
+        run: bash /tmp/save.sh Vanguard
+
+      # Le plus long la première fois (1 à 2 heures) : il passe en dernier.
+      - name: Weiß Schwarz
+        if: env.JEU == 'tous' || env.JEU == 'weiss'
+        continue-on-error: true
+        timeout-minutes: 240
+        run: node scripts/collecte-weiss.mjs $REFRESH
+      - name: Enregistrer Weiß Schwarz
+        if: always() && (env.JEU == 'tous' || env.JEU == 'weiss')
+        run: bash /tmp/save.sh "Weiß Schwarz"
