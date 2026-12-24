@@ -367,3 +367,12 @@ h1 { position: relative; }
 .field-help.bad { color: var(--red); font-weight: 600; }
 .form input[aria-invalid="true"] { border-color: var(--red); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ---------- App installable ---------- */
+.install-btn { font-size: .85rem; padding: .35rem .7rem; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; }
+.install .steps { margin: .6rem 0 0; padding-left: 1.2rem; color: var(--muted); }
+.install .steps li { margin: .3rem 0; }
+.install .steps li.here { color: var(--text); }
+@media (display-mode: standalone) {
+  .top { padding-top: max(.6rem, env(safe-area-inset-top)); }
+}

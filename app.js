@@ -125,26 +125,49 @@ function cardTile(c, counts, setLabel) {
   </button>`;
 }
 const matches = (c, q) => !q || c.name.toLowerCase().includes(q.toLowerCase()) || c.no.toLowerCase().includes(q.toLowerCase());
-/* ---------------- Filtres (set, nation, grade, rareté, statut) ---------------- */
+/* ---------------- Filtres (set, statut et filtres propres à chaque jeu) ---------------- */
 
-const EMPTY_FILTERS = { q: "", set: "", nation: "", grade: "", rarity: "", status: "" };
+// Chaque jeu décrit ses filtres dans data/games.json : { key, label, split?, sort: "num"?, prefix? }
+const BASE_FILTERS = { q: "", set: "", status: "" };
 const nfkc = (v) => (v == null ? "" : String(v).normalize("NFKC").trim());
-const nationsOf = (c) => nfkc(c.nation).split(" / ").map((x) => x.trim()).filter(Boolean);
-const SERIES = [["DZ", "Divinez (DZ)"], ["D", "overDress (D)"], ["V", "Série V (V)"], ["G", "Série G (G)"], ["O", "Série originale"], ["X", "Autres produits"]];
-function seriesOf(set) {
-  const m = (set.short || "").match(/^(DZ|D|V|G)-/);
-  return m ? m[1] : set.short ? "O" : "X";
+const VG_SERIES = [["DZ", "Divinez (DZ)"], ["D", "overDress (D)"], ["V", "Série V (V)"], ["G", "Série G (G)"], ["O", "Série originale"], ["X", "Autres produits"]];
+function specOf(game) {
+  const filters = game?.filters || [];
+  const by = game?.groupBy || "category";
+  const groupOf = by === "vanguard"
+    ? (set) => { const m = (set.short || "").match(/^(DZ|D|V|G)-/); return m ? m[1] : set.short ? "O" : "X"; }
+    : (set) => set[by] || "Autres";
+  const strip = game?.stripName ? new RegExp(game.stripName, "i") : null;
+  return {
+    filters, groupOf,
+    setName: (s) => (strip ? s.name.replace(strip, "") : s.name) || s.name,
+    groups(sets) {
+      if (by === "vanguard") return VG_SERIES.map(([k, name]) => [k, name, sets.filter((s) => groupOf(s) === k)]).filter(([, , l]) => l.length);
+      const keys = [...new Set(sets.map(groupOf))];
+      if (game?.groupSort === "alpha") keys.sort((a, b) => a.localeCompare(b, "fr"));
+      return keys.map((k) => [k, k, sets.filter((s) => groupOf(s) === k)]);
+    },
+  };
 }
-function loadFilters(scope) {
-  try { return { ...EMPTY_FILTERS, ...JSON.parse(sessionStorage.getItem("filters-" + scope) || "{}") }; } catch { return { ...EMPTY_FILTERS }; }
+const valuesOf = (c, flt) => {
+  const v = c[flt.key];
+  if (v == null || v === "") return [];
+  const arr = Array.isArray(v) ? v : flt.split ? String(v).split(flt.split) : [v];
+  return [...new Set(arr.map(nfkc).filter(Boolean))];
+};
+const emptyFilters = (spec) => ({ ...BASE_FILTERS, ...Object.fromEntries(spec.filters.map((x) => [x.key, ""])) });
+function loadFilters(scope, spec) {
+  try { return { ...emptyFilters(spec), ...JSON.parse(sessionStorage.getItem("filters-" + scope) || "{}") }; } catch { return emptyFilters(spec); }
 }
-function applyFilters(rows, f) {
-  const q = f.q.trim().toLowerCase();
+function applyFilters(rows, f, spec) {
+  const q = (f.q || "").trim().toLowerCase();
   return rows.filter(({ c, s }) => {
-    if (f.set && s.key !== f.set && !(f.set.startsWith("serie:") && seriesOf(s) === f.set.slice(6))) return false;
-    if (f.nation && !(f.nation === "-" ? !nationsOf(c).length : nationsOf(c).includes(f.nation))) return false;
-    if (f.grade && (f.grade === "-" ? c.grade != null : nfkc(c.grade) !== f.grade)) return false;
-    if (f.rarity && (f.rarity === "-" ? c.rarity != null : nfkc(c.rarity) !== f.rarity)) return false;
+    if (f.set && s.key !== f.set && !(f.set.startsWith("serie:") && spec.groupOf(s) === f.set.slice(6))) return false;
+    for (const flt of spec.filters) {
+      const want = f[flt.key]; if (!want) continue;
+      const vals = valuesOf(c, flt);
+      if (want === "-" ? vals.length : !vals.includes(want)) return false;
+    }
     if (f.status) {
       const e = mine(c.id);
       if ((f.status === "owned" && !e.qty) || (f.status === "missing" && e.qty) || (f.status === "trade" && !e.trade) || (f.status === "want" && !e.want)) return false;
@@ -153,42 +176,47 @@ function applyFilters(rows, f) {
   });
 }
 // Liste les valeurs présentes, avec leur nombre de cartes, en tenant compte des autres filtres.
-function facet(rows, f, key, valuesOf) {
+function facet(rows, f, spec, flt) {
   const counts = new Map();
-  applyFilters(rows, { ...f, [key]: "" }).forEach(({ c }) => {
-    const vals = valuesOf(c);
+  applyFilters(rows, { ...f, [flt.key]: "" }, spec).forEach(({ c }) => {
+    const vals = valuesOf(c, flt);
     (vals.length ? vals : ["-"]).forEach((v) => counts.set(v, (counts.get(v) || 0) + 1));
   });
   return counts;
 }
-const gradeSort = (a, b) => (a === "-") - (b === "-") || Number(a) - Number(b);
-function mountFilters(el, rows, f, { withSet, sets = [], scope, onChange, placeholder }) {
-  const select = (key, label, counts, sorter, nameOf = (v) => v) => {
-    const opts = [...counts.entries()].sort(sorter);
+const numSort = (a, b) => (a[0] === "-") - (b[0] === "-") || (Number(a[0]) - Number(b[0])) || String(a[0]).localeCompare(String(b[0]));
+const countSort = (a, b) => (a[0] === "-") - (b[0] === "-") || b[1] - a[1] || String(a[0]).localeCompare(String(b[0]));
+function mountFilters(el, rows, f, { spec, withSet, sets = [], scope, onChange, placeholder }) {
+  const select = (flt) => {
+    const counts = facet(rows, f, spec, flt);
+    const key = flt.key;
+    const opts = [...counts.entries()].sort(flt.sort === "num" ? numSort : countSort);
+    if (opts.length < 2 && !f[key]) return "";  // filtre inutile pour ces cartes
     if (f[key] && !counts.has(f[key])) opts.unshift([f[key], 0]);
-    return `<label class="filter"><span>${label}</span><select data-k="${key}">
+    return `<label class="filter"><span>${esc(flt.label)}</span><select data-k="${esc(key)}">
       <option value="">Tous</option>
-      ${opts.map(([v, n]) => `<option value="${esc(v)}" ${v === f[key] ? "selected" : ""}>${esc(v === "-" ? "(aucun)" : nameOf(v))} (${n})</option>`).join("")}
+      ${opts.map(([v, n]) => `<option value="${esc(v)}" ${v === f[key] ? "selected" : ""}>${esc(v === "-" ? "(aucun)" : (flt.prefix || "") + v)} (${n})</option>`).join("")}
     </select></label>`;
   };
   const setSelect = () => {
-    const bySeries = SERIES.map(([k, name]) => [k, name, sets.filter((s) => seriesOf(s) === k)]).filter(([, , l]) => l.length);
+    const groups = spec.groups(sets);
+    const one = groups.length === 1;
+    const opt = (s) => `<option value="${esc(s.key)}" ${s.key === f.set ? "selected" : ""}>${esc(setLabel(s))} — ${esc(spec.setName(s))}</option>`;
     return `<label class="filter wide"><span>Set</span><select data-k="set"><option value="">Tous les sets</option>
-      ${bySeries.map(([k, name, l]) => `<optgroup label="${esc(name)}">
-        <option value="serie:${k}" ${f.set === "serie:" + k ? "selected" : ""}>Toute la série ${esc(name)}</option>
-        ${l.map((s) => `<option value="${esc(s.key)}" ${s.key === f.set ? "selected" : ""}>${esc(setLabel(s))} — ${esc(s.name.replace(/^Cardfight!! Vanguard\s*/i, ""))}</option>`).join("")}
+      ${one ? groups[0][2].map(opt).join("") : groups.map(([k, name, l]) => `<optgroup label="${esc(name)}">
+        <option value="serie:${esc(k)}" ${f.set === "serie:" + k ? "selected" : ""}>Tout : ${esc(name)}</option>
+        ${l.map(opt).join("")}
       </optgroup>`).join("")}</select></label>`;
   };
   const statuses = [["", "Toutes"], ["owned", "Possédées"], ["missing", "Manquantes"], ["trade", "À trade"], ["want", "Recherchées"]];
   const render = () => {
-    const active = ["set", "nation", "grade", "rarity", "status"].filter((k) => f[k] && (withSet || k !== "set")).length + (f.q ? 1 : 0);
+    const keys = ["set", "status", ...spec.filters.map((x) => x.key)];
+    const active = keys.filter((k) => f[k] && (withSet || k !== "set")).length + (f.q ? 1 : 0);
     el.innerHTML = `<div class="filter-bar">
       <input class="search" data-k="q" type="search" placeholder="${esc(placeholder)}" value="${esc(f.q)}">
       <div class="filter-grid">
         ${withSet ? setSelect() : ""}
-        ${select("nation", "Nation", facet(rows, f, "nation", nationsOf), (a, b) => (a[0] === "-") - (b[0] === "-") || b[1] - a[1])}
-        ${select("grade", "Grade", facet(rows, f, "grade", (c) => (c.grade != null ? [nfkc(c.grade)] : [])), (a, b) => gradeSort(a[0], b[0]), (v) => "Grade " + v)}
-        ${select("rarity", "Rareté", facet(rows, f, "rarity", (c) => (c.rarity != null ? [nfkc(c.rarity)] : [])), (a, b) => (a[0] === "-") - (b[0] === "-") || b[1] - a[1])}
+        ${spec.filters.map(select).join("")}
       </div>
       ${S.me ? `<div class="chips">${statuses.map(([v, l]) => `<button class="chip ${v === f.status ? "on" : ""}" data-status="${v}">${l}</button>`).join("")}</div>` : ""}
       ${active ? `<button class="link-btn" data-reset>Effacer les filtres (${active})</button>` : ""}
@@ -213,7 +241,7 @@ function mountFilters(el, rows, f, { withSet, sets = [], scope, onChange, placeh
   el.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-status]");
     if (b) { f.status = b.dataset.status; changed(true); return; }
-    if (ev.target.closest("[data-reset]")) { Object.assign(f, EMPTY_FILTERS); changed(true); }
+    if (ev.target.closest("[data-reset]")) { Object.keys(f).forEach((k) => { f[k] = ""; }); changed(true); }
   });
   render();
 }
@@ -238,7 +266,7 @@ async function viewCatalog(gid) {
   const q = sessionStorage.getItem("q-" + gid) || "";
 
   app.innerHTML = `
-    ${S.games.length > 1 ? `<div class="games">${S.games.map((g) => `<a class="chip ${g.id === gid ? "on" : ""}" href="#/jeu/${g.id}">${esc(g.name)}</a>`).join("")}</div>` : ""}
+    ${S.games.length > 1 ? `<div class="games">${S.games.map((g) => `<a class="chip ${g.id === gid ? "on" : ""}" href="#/jeu/${g.id}">${esc(g.short || g.name)}</a>`).join("")}</div>` : ""}
     <h1>${esc(cat.game.name)}</h1>
     ${cat.sample ? `<p class="sub">Données d'exemple : lancez le script de collecte pour charger tous les sets.</p>` : ""}
     ${S.me ? `<div class="stats">
@@ -266,7 +294,8 @@ async function viewCatalog(gid) {
       cat.sets.forEach((s) => s.cards.forEach((c) => { if (matches(c, qv)) hits.push([c, s]); }));
       if (hits.length) html += `<h2>Cartes (${hits.length})</h2><div class="cards">${hits.slice(0, 120).map(([c, s]) => cardTile(c, mine(c.id), s.short)).join("")}</div>`;
     }
-    $("#results").innerHTML = html || `<p class="empty">Aucun résultat.</p>`;
+    $("#results").innerHTML = html || (cat.sets.length ? `<p class="empty">Aucun résultat.</p>`
+      : `<p class="empty">Les cartes de ce jeu ne sont pas encore chargées. La collecte automatique les ajoutera bientôt.</p>`);
   };
   $("#q").addEventListener("input", draw);
   draw();
@@ -277,7 +306,8 @@ async function viewSet(gid, key) {
   const cat = await loadGame(gid);
   const s = cat?.sets.find((x) => x.key === key);
   if (!s) { app.innerHTML = `<p class="empty">Set introuvable. <a href="#/">Retour</a></p>`; return; }
-  const f = { ...loadFilters("set"), set: "" };
+  const spec = specOf(cat.game);
+  const f = { ...loadFilters("set-" + gid, spec), set: "" };
   app.innerHTML = `
     <a class="back" href="#/jeu/${gid}">← ${esc(cat.game.name)}</a>
     ${s.image ? `<img class="set-banner" src="${esc(s.image)}" alt="${esc(s.name)}">` : ""}
@@ -289,12 +319,12 @@ async function viewSet(gid, key) {
     <div class="cards" id="grid"></div>`;
   const rows = s.cards.map((c) => ({ c, s }));
   const draw = () => {
-    const list = applyFilters(rows, f);
+    const list = applyFilters(rows, f, spec);
     $("#prog").innerHTML = S.me ? progressBar(s.cards.filter((c) => mine(c.id).qty).length, s.cards.length) : "";
     $("#count").textContent = list.length === rows.length ? `${rows.length} cartes` : `${list.length} carte${list.length > 1 ? "s" : ""} sur ${rows.length}`;
     $("#grid").innerHTML = list.map(({ c }) => cardTile(c, mine(c.id))).join("") || `<p class="empty">Aucune carte ne correspond à ces filtres.</p>`;
   };
-  mountFilters($("#filters"), rows, f, { withSet: false, scope: "set", onChange: draw, placeholder: "Filtrer ce set (nom ou code)" });
+  mountFilters($("#filters"), rows, f, { spec, withSet: false, scope: "set-" + gid, onChange: draw, placeholder: "Filtrer ce set (nom ou code)" });
   S.redraw = draw;
   draw();
 }
@@ -306,7 +336,8 @@ async function viewSearch(gid, query) {
   if (!cat) { app.innerHTML = `<p class="empty">Aucun jeu configuré.</p>`; return; }
   // Les filtres viennent de l'adresse (pour partager une recherche), sinon de la dernière recherche.
   const fromUrl = Object.fromEntries(new URLSearchParams(query || ""));
-  const f = Object.keys(fromUrl).length ? { ...EMPTY_FILTERS, ...fromUrl } : loadFilters("search");
+  const spec = specOf(cat.game);
+  const f = Object.keys(fromUrl).length ? { ...emptyFilters(spec), ...fromUrl } : loadFilters("search-" + gid, spec);
   const rows = cat.sets.flatMap((s) => s.cards.map((c) => ({ c, s })));
   const PAGE = 60;
   let shown = PAGE;
@@ -320,7 +351,7 @@ async function viewSearch(gid, query) {
   let list = [];
   const draw = (keep) => {
     if (!keep) shown = PAGE;
-    list = applyFilters(rows, f);
+    list = applyFilters(rows, f, spec);
     $("#count").textContent = `${list.length.toLocaleString("fr-CA")} carte${list.length > 1 ? "s" : ""}` +
       (list.length === rows.length ? " (ajoutez des filtres pour affiner)" : "");
     $("#grid").innerHTML = list.slice(0, shown).map(({ c, s }) => cardTile(c, mine(c.id), setLabel(s))).join("")
@@ -332,7 +363,7 @@ async function viewSearch(gid, query) {
     history.replaceState(null, "", `#/recherche/${gid}${qs ? "?" + qs : ""}`);
   };
   $("#more").onclick = () => { shown += PAGE; draw(true); };
-  mountFilters($("#filters"), rows, f, { withSet: true, sets: cat.sets, scope: "search", onChange: () => draw(false), placeholder: "Nom ou code de carte" });
+  mountFilters($("#filters"), rows, f, { spec, withSet: true, sets: cat.sets, scope: "search-" + gid, onChange: () => draw(false), placeholder: "Nom ou code de carte" });
   S.redraw = () => draw(true);
   draw(false);
 }
@@ -467,22 +498,66 @@ async function viewNotifs() {
 }
 
 // Compte
+/* ---------------- App installable ---------------- */
+
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+function installBox() {
+  if (standalone()) return "";
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  return `<div class="form install"><h2 style="margin-top:0">Installer l'app sur votre téléphone</h2>
+    <p>Cartable TCG s'installe comme une app : une icône sur l'écran d'accueil, plein écran, sans passer par un magasin d'apps.</p>
+    ${S.installEvt ? `<div class="row-btns"><button class="btn primary" data-install>Installer Cartable TCG</button></div>` : ""}
+    <ul class="steps">
+      <li ${ios ? 'class="here"' : ""}><b>iPhone / iPad (Safari)</b> : touchez Partager <span aria-hidden="true">⎋</span>, puis « Sur l'écran d'accueil ».</li>
+      <li ${!ios ? 'class="here"' : ""}><b>Android (Chrome)</b> : menu ⋮, puis « Installer l'application » (ou « Ajouter à l'écran d'accueil »).</li>
+    </ul></div>`;
+}
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault(); S.installEvt = e;
+  $("#installBtn").hidden = false;
+  if (S.db && location.hash.startsWith("#/compte")) route();
+});
+document.addEventListener("click", async (ev) => {
+  if (!ev.target.closest("[data-install], #installBtn") || !S.installEvt) return;
+  S.installEvt.prompt();
+  const { outcome } = await S.installEvt.userChoice;
+  if (outcome === "accepted") { S.installEvt = null; $("#installBtn").hidden = true; toast("Cartable TCG est installé !"); }
+});
+window.addEventListener("appinstalled", () => { S.installEvt = null; $("#installBtn").hidden = true; });
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(() => { /* le site fonctionne sans */ });
+}
+
 async function viewAccount() {
   if (!S.me) {
     app.innerHTML = `<div class="form"><h1>Connexion</h1>
       <p>Entrez votre courriel. ${S.db.demo ? "En mode démo, la connexion est immédiate." : "Vous recevrez un lien : cliquez dessus pour vous connecter, sans mot de passe."}</p>
       <label for="email">Courriel</label><input id="email" type="email" autocomplete="email" placeholder="vous@exemple.ca">
       <div class="row-btns"><button class="btn primary" id="go">${S.db.demo ? "Entrer en mode démo" : "M'envoyer le lien"}</button></div>
-      <p class="hint" id="msg"></p></div>`;
+      <p class="hint" id="msg"></p>
+      <div id="codeBox" hidden>
+        <label for="code">Ou entrez le code reçu dans le courriel <span class="hint">(pratique dans l'app installée sur le téléphone)</span></label>
+        <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456">
+        <div class="row-btns"><button class="btn" id="verify">Valider le code</button></div>
+      </div></div>
+    ${installBox()}`;
     $("#go").onclick = async () => {
       const email = $("#email").value.trim();
       if (!S.db.demo && !/^\S+@\S+\.\S+$/.test(email)) { $("#msg").textContent = "Entrez un courriel valide."; return; }
       $("#go").disabled = true;
       try {
         await S.db.signIn(email);
-        if (!S.db.demo) $("#msg").textContent = "C'est envoyé ! Ouvrez le courriel et cliquez sur le lien. Vérifiez aussi les pourriels.";
+        if (!S.db.demo) { $("#msg").textContent = "C'est envoyé ! Ouvrez le courriel et cliquez sur le lien. Vérifiez aussi les pourriels."; $("#codeBox").hidden = !S.db.verifyCode; }
       } catch (e) { $("#msg").textContent = "Erreur : " + e.message; }
       $("#go").disabled = false;
+    };
+    if ($("#verify")) $("#verify").onclick = async () => {
+      const code = $("#code").value.replace(/\D/g, "");
+      if (code.length < 6) { $("#msg").textContent = "Le code a au moins 6 chiffres."; return; }
+      $("#verify").disabled = true;
+      try { await S.db.verifyCode($("#email").value.trim(), code); }
+      catch (e) { $("#msg").textContent = /expired|invalid/i.test(e.message) ? "Code invalide ou expiré. Demandez un nouveau courriel." : "Erreur : " + e.message; }
+      $("#verify").disabled = false;
     };
     return;
   }
@@ -502,7 +577,8 @@ async function viewAccount() {
       <p>Choisissez votre ancien fichier <code>collection.json</code> (Vanguard) : vos quantités, cartes recherchées et prix seront ajoutés à votre cartable.</p>
       <input type="file" id="file" accept=".json,application/json"><p class="hint" id="imsg"></p></div>
     <div class="form"><h2 style="margin-top:0">Compte</h2><p class="hint">${esc(S.me.email || "")}</p>
-      <div class="row-btns"><button class="btn" id="out">Se déconnecter</button><button class="btn danger" id="del">Supprimer mon compte</button></div></div>`;
+      <div class="row-btns"><button class="btn" id="out">Se déconnecter</button><button class="btn danger" id="del">Supprimer mon compte</button></div></div>
+    ${installBox()}`;
 
   const msg = $("#msg");
   // Nom d'utilisateur : on corrige en direct ce qui peut l'être (espaces, majuscules, accents)
@@ -574,13 +650,18 @@ async function openCard(id) {
   const others = await S.db.whoHas(id).catch(() => []);
   const traders = others.filter((x) => x.trade > 0 && x.user_id !== S.me?.id);
   const seekers = others.filter((x) => x.want > 0 && x.user_id !== S.me?.id);
-  const official = game?.official?.[s.lang] ? game.official[s.lang] + encodeURIComponent(c.no) : null;
+  const tpl = game?.official?.[s.lang];
+  const official = !tpl ? null : /\{(no|oid)\}/.test(tpl)
+    ? (tpl.includes("{oid}") && c.oid == null ? null : tpl.replace("{no}", encodeURIComponent(c.no)).replace("{oid}", c.oid))
+    : tpl + encodeURIComponent(c.no);
 
   const draw = () => {
     const e = mine(id), prices = S.prices.get(id) || [], info = priceInfo(prices);
     const counter = (k, label, hint) => `<div class="counter sm"><span>${label}</span>
       <button data-d="${k}:-1" aria-label="Retirer">−</button><b>${e[k]}</b><button data-d="${k}:1" aria-label="Ajouter">+</button>${hint ? `<small>${hint}</small>` : ""}</div>`;
-    const fields = [["Set", `${s.short || s.code} — ${s.name}`], ["Type", c.type], ["Nation", c.nation], ["Grade", c.grade], ["Rareté", c.rarity]].filter(([, v]) => v);
+    const show = (v) => (Array.isArray(v) ? v.join(", ") : v);
+    const fields = [["Set", `${setLabel(s)} — ${s.name}`], ...(game?.fields || [["type", "Type"], ["rarity", "Rareté"]]).map(([k, label]) => [label, show(c[k])])]
+      .filter(([, v]) => v != null && v !== "");
     $("#cardDetail").innerHTML = `<div class="detail">
       ${c.img ? `<img src="${esc(c.img)}" alt="${esc(c.name)}">` : ""}
       <div>

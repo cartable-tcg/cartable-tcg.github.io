@@ -50,6 +50,8 @@ async function supabaseDb() {
       const redirect = location.origin + location.pathname;
       ok(await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: redirect } }));
     },
+    // Code à 6 chiffres du courriel : utile dans l'app installée, où le lien s'ouvre dans le navigateur.
+    async verifyCode(email, token) { ok(await sb.auth.verifyOtp({ email, token, type: "email" })); },
     async signOut() { await sb.auth.signOut(); },
 
     async profile(id) { return ok(await sb.from("profiles").select(PROFILE).eq("id", id).maybeSingle()); },

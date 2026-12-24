@@ -72,12 +72,39 @@ Ouvrez le site, cliquez sur **Connexion**, entrez votre courriel et cliquez sur 
 - **Limite de courriels.** Le service de courriel intégré à Supabase n'envoie que quelques courriels par heure. Il suffit pour vous et quelques amis. Pour la phase 4 (test avec la communauté), il faudra brancher un service d'envoi de courriels gratuit, comme Resend ou Brevo, dans **Authentication → SMTP Settings**. Je pourrai vous guider.
 - **Les cartables sont publics** : tout le monde peut voir ce que vous possédez, avez à trade et recherchez. C'est le principe d'un site d'échange. Aucun courriel n'est visible des autres.
 - **Projet en pause.** Un projet Supabase gratuit sans aucune activité pendant une semaine est mis en pause. Il suffit de le réactiver dans le tableau de bord.
-- **Mettre à jour les cartes** : voir « Récupérer les cartes » ci-dessous. Téléversez ensuite `data/cards-vanguard.json` sur GitHub.
-- **Ajouter un jeu** : ajoutez une ligne dans `data/games.json` qui pointe vers un fichier de cartes du même format. Il faudra écrire un script de collecte pour chaque jeu.
+- **Les cartes se mettent à jour toutes seules** : voir « Collecte automatique » ci-dessous.
+- **Ajouter un jeu** : ajoutez une entrée dans `data/games.json` (nom, fichier de cartes, filtres, champs affichés, mention de droits) et un script de collecte dans `scripts/`.
 
-## Récupérer les cartes (Node.js)
+## Les jeux
 
-Le script de collecte est en Node.js (version 18 ou plus récente), sans module à installer. Dans un terminal ouvert dans le dossier du site :
+| Jeu | Source des cartes | Script |
+|---|---|---|
+| Cardfight!! Vanguard | Liste officielle (en.cf-vanguard.com) | `collecter-cartes.mjs` |
+| Weiß Schwarz | Liste officielle (en.ws-tcg.com) | `collecte-weiss.mjs` |
+| hololive OFFICIAL CARD GAME | Liste officielle (en.hololive-official-cardgame.com) | `collecte-hololive.mjs` |
+| Pokémon | TCGdex, base libre et gratuite (tcgdex.dev) | `collecte-pokemon.mjs` |
+| Riftbound | Riftcodex, base communautaire gratuite (riftcodex.com) | `collecte-riftbound.mjs` |
+
+Chaque jeu a ses propres filtres : nation et grade pour Vanguard, couleur, niveau et déclencheur pour Weiß Schwarz (les sets sont regroupés par titre), type, couleur et niveau Bloom pour hololive, catégorie et type d'énergie pour Pokémon, type, domaine et énergie pour Riftbound. Les cartes de Pokémon TCG Pocket (jeu numérique) ne sont pas incluses.
+
+## Collecte automatique (GitHub Actions)
+
+Le fichier `.github/workflows/collecte.yml` lance tous les scripts **chaque lundi vers 3 h**, sur les serveurs de GitHub (gratuit). Les fichiers `data/cards-*.json` modifiés sont enregistrés dans le dépôt, et le site se met à jour quelques minutes plus tard. Rien à faire sur votre ordinateur.
+
+- **La lancer à la main** : onglet **Actions** du dépôt → **Collecte des cartes** → **Run workflow**. Vous pouvez choisir un seul jeu, et cocher « Tout recollecter ».
+- **La première fois**, Weiß Schwarz prend 1 à 2 heures (près de 300 produits). Les fois suivantes, seuls les nouveaux produits, les promos et les produits récents sont relus : quelques minutes.
+- **Suivre ce qui se passe** : cliquez sur une exécution dans l'onglet Actions pour voir le journal de chaque jeu. Un jeu en erreur n'empêche pas les autres.
+- GitHub met en pause les tâches planifiées d'un dépôt sans activité pendant 60 jours. Les mises à jour de cartes comptent comme de l'activité ; sinon, réactivez-la dans l'onglet Actions.
+
+## App installable
+
+Le site s'installe sur un téléphone comme une app (icône, plein écran), sans magasin d'apps. La page **Compte** explique comment faire sur iPhone et Android, et un bouton **Installer** apparaît dans l'en-tête quand le navigateur le permet. L'app s'ouvre même sans réseau (avec les dernières cartes vues), mais il faut le réseau pour se connecter et enregistrer.
+
+Sur iPhone, le lien de connexion s'ouvre dans Safari et non dans l'app installée. Pour se connecter dans l'app, il faut le **code à 6 chiffres** du courriel : dans Supabase, **Authentication → Emails → Magic Link**, ajoutez `{{ .Token }}` au modèle du courriel (par exemple « Ou entrez ce code : {{ .Token }} »).
+
+## Lancer une collecte sur votre ordinateur (facultatif)
+
+La collecte automatique suffit. Pour la lancer vous-même : les scripts sont en Node.js (version 18 ou plus récente), sans module à installer. Dans un terminal ouvert dans le dossier du site :
 
 ```
 npm run test-collecte
@@ -101,6 +128,8 @@ npm run collecte
 | `db.js` | Accès à la base (Supabase, ou le mode démo) |
 | `config.js` | Vos deux valeurs Supabase |
 | `data/games.json` | La liste des jeux |
-| `data/cards-vanguard.json` | Les cartes Vanguard (créé par le script) |
 | `supabase/schema.sql` | La base de données, ses règles de sécurité et les alertes |
-| `scripts/collecter-cartes.mjs`, `package.json` | Le script de collecte des cartes Vanguard (Node.js) |
+| `data/cards-*.json` | Les cartes de chaque jeu (créés par les scripts) |
+| `scripts/` | Les scripts de collecte (`commun.mjs` regroupe les outils partagés) |
+| `.github/workflows/collecte.yml` | La collecte automatique hebdomadaire |
+| `manifest.webmanifest`, `sw.js`, `icons/` | L'app installable |

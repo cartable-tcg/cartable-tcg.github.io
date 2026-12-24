@@ -1,0 +1,23 @@
+{
+  "name": "Cartable TCG",
+  "short_name": "Cartable",
+  "description": "Votre cartable de cartes à collectionner : collection, cartes à trade et cartes recherchées.",
+  "lang": "fr-CA",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#160c1b",
+  "theme_color": "#160c1b",
+  "categories": ["entertainment", "games", "lifestyle"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Mon cartable", "url": "./#/moi", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Échanges", "url": "./#/echanges", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

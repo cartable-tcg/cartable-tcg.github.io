@@ -14,7 +14,14 @@
   })();
 </script>
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Cartable">
+<meta name="description" content="Votre cartable de cartes à collectionner : collection, cartes à trade et cartes recherchées.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Cartable TCG</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -28,6 +35,7 @@
     <a href="#/joueurs" data-nav="joueurs">Joueurs</a>
   </nav>
   <div class="right">
+    <button class="icon-btn install-btn" id="installBtn" type="button" title="Installer l'app" hidden>Installer</button>
     <button class="icon-btn theme-btn" id="themeBtn" type="button" title="Changer de thème" aria-label="Changer de thème"></button>
     <a class="icon-btn" id="bell" href="#/notifs" title="Notifications" hidden>🔔<span class="dot" id="bellDot" hidden></span></a>
     <a class="icon-btn" id="account" href="#/compte">Connexion</a>

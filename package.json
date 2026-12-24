@@ -5,6 +5,10 @@
   "scripts": {
     "test-collecte": "node scripts/collecter-cartes.mjs --test 240",
     "collecte": "node scripts/collecter-cartes.mjs",
+    "collecte-weiss": "node scripts/collecte-weiss.mjs",
+    "collecte-hololive": "node scripts/collecte-hololive.mjs",
+    "collecte-pokemon": "node scripts/collecte-pokemon.mjs",
+    "collecte-riftbound": "node scripts/collecte-riftbound.mjs",
     "site": "npx --yes http-server -p 8000 -c-1"
   }
 }
