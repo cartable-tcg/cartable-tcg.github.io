@@ -47,7 +47,9 @@ function parseRobots(txt) {
 }
 
 export class Client {
-  constructor(base, delaySec) { this.base = base; this.delay = delaySec * 1000; this.last = 0; this.disallow = null; this.count = 0; }
+  // robots: false pour une API publique (TCGdex, Riftcodex) : leur robots.txt vise les robots
+  // d'indexation, pas l'usage de l'API (TCGdex l'écrit dans son robots.txt).
+  constructor(base, delaySec, { robots = true } = {}) { this.base = base; this.delay = delaySec * 1000; this.last = 0; this.disallow = robots ? null : []; this.count = 0; }
 
   async allowed(url) {
     if (!this.disallow) {
@@ -73,6 +75,7 @@ export class Client {
         if (r.status === 404) return null;
         if (r.status === 429 || r.status >= 500) throw new Error("HTTP " + r.status);
         if (!r.ok) { console.log(`  ⚠ HTTP ${r.status} : ${url}`); return null; }
+        this.lastInfo = `HTTP ${r.status}, ${r.headers.get("content-type") || "?"}, serveur ${r.headers.get("server") || "?"}`;
         return as === "json" ? await r.json() : await r.text();
       } catch (e) {
         console.log(`  … nouvel essai (${e.message})`);
@@ -127,6 +130,12 @@ export async function openOut(out) {
       return true;
     },
   };
+}
+
+// Affiche ce que le site a vraiment renvoyé quand une page ne contient aucune carte.
+export function explain(client, html) {
+  const t = String(html ?? "").replace(/\s+/g, " ").trim();
+  console.log(`  ⓘ réponse sans carte : ${client.lastInfo || ""}, ${t.length} caractères : ${t.slice(0, 220)}`);
 }
 
 export function isMain(meta) {

@@ -49,7 +49,7 @@ async function tag(client, cardsById, field, param, values, multi) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2), { delay: 1, minDelay: 0.5, out: "data/cards-pokemon.json", help: HELP });
-  const client = new Client(BASE, args.delay);
+  const client = new Client(BASE, args.delay, { robots: false });
 
   if (args.test != null) {
     const s = await setOf(client, args.test || "sv08");

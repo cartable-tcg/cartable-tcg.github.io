@@ -9,7 +9,7 @@
  *
  * Sortie : data/cards-hololive.json
  */
-import { Client, parseArgs, openOut, isMain, items, pairs, imgs, text, attr, decode, val, num, clean } from "./commun.mjs";
+import { Client, explain, parseArgs, openOut, isMain, items, pairs, imgs, text, attr, decode, val, num, clean } from "./commun.mjs";
 
 const BASE = "https://en.hololive-official-cardgame.com";
 const HELP = `Collecte des cartes hololive OFFICIAL CARD GAME (anglais)
@@ -65,7 +65,7 @@ async function collect(client, p) {
     const html = await client.get(`/cardlist/cardsearch_ex?expansion_name=${encodeURIComponent(p.code)}&view=text&page=${page}`, { headers: XHR });
     if (html == null) return null;
     const got = parseCards(html).filter((c) => !seen.has(c.no));
-    if (!got.length) break;
+    if (!got.length) { if (page === 1) explain(client, html); break; }
     got.forEach((c) => { seen.add(c.no); cards.push(c); });
   }
   return clean({

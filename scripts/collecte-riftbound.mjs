@@ -46,7 +46,7 @@ export function toCard(x) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2), { delay: 1, minDelay: 0.5, out: "data/cards-riftbound.json", help: HELP });
-  const client = new Client(BASE, args.delay);
+  const client = new Client(BASE, args.delay, { robots: false });
 
   if (args.test != null) {
     const d = await client.json("/cards?page=1&size=3");
