@@ -3,7 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#12172b">
+<meta name="theme-color" content="#160c1b">
+<script>
+  // Thème : choix enregistré, sinon celui de l'appareil.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cartable">
 <title>Cartable TCG</title>
@@ -19,6 +28,7 @@
     <a href="#/joueurs" data-nav="joueurs">Joueurs</a>
   </nav>
   <div class="right">
+    <button class="icon-btn theme-btn" id="themeBtn" type="button" title="Changer de thème" aria-label="Changer de thème"></button>
     <a class="icon-btn" id="bell" href="#/notifs" title="Notifications" hidden>🔔<span class="dot" id="bellDot" hidden></span></a>
     <a class="icon-btn" id="account" href="#/compte">Connexion</a>
   </div>
