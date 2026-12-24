@@ -1,0 +1,7 @@
+{
+ "games": [
+  { "id": "vanguard", "name": "Cardfight!! Vanguard", "file": "data/cards-vanguard.json",
+    "official": { "en": "https://en.cf-vanguard.com/cardlist/?cardno=", "jp": "https://cf-vanguard.com/cardlist/?cardno=" },
+    "notice": "Card images etc. used on this website are used in accordance with the guidelines from the Cardfight!! Vanguard Official Website (http://cf-vanguard.com/). Reuse of the corresponding images (reproduction, distribution, etc.) is prohibited. ©bushiroad All Rights Reserved." }
+ ]
+}
