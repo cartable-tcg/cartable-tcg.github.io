@@ -490,8 +490,10 @@ async function viewAccount() {
   app.innerHTML = `
     ${p.username?.startsWith("joueur_") ? `<div class="notice-box">Choisissez un nom d'utilisateur : c'est lui que les autres verront et chercheront.</div>` : ""}
     <div class="form"><h1>Mon profil</h1>
-      <label for="un">Nom d'utilisateur (3 à 24 caractères : lettres minuscules, chiffres, _ ou -)</label><input id="un" value="${esc(p.username)}" autocapitalize="none">
-      <label for="dn">Nom affiché</label><input id="dn" value="${esc(p.display_name)}" maxlength="40">
+      <label for="un">Nom d'utilisateur</label>
+      <input id="un" value="${esc(p.username)}" autocapitalize="none" autocomplete="username" spellcheck="false" maxlength="24" aria-describedby="unHelp">
+      <p class="field-help" id="unHelp"></p>
+      <label for="dn">Nom affiché <span class="hint">(celui que les autres voient, les espaces et les majuscules sont permis)</span></label><input id="dn" value="${esc(p.display_name)}" maxlength="40">
       <label for="bio">Présentation <span class="hint">(ex. : decks joués, boutique où vous échangez)</span></label><textarea id="bio" maxlength="280">${esc(p.bio)}</textarea>
       <label for="cur">Devise des prix</label><select id="cur">${["CAD", "USD", "EUR", "JPY"].map((c) => `<option ${c === p.currency ? "selected" : ""}>${c}</option>`).join("")}</select>
       <div class="row-btns"><button class="btn primary" id="save">Enregistrer</button><a class="btn" href="#/u/${encodeURIComponent(p.username || "")}">Voir mon cartable</a></div>
@@ -503,11 +505,40 @@ async function viewAccount() {
       <div class="row-btns"><button class="btn" id="out">Se déconnecter</button><button class="btn danger" id="del">Supprimer mon compte</button></div></div>`;
 
   const msg = $("#msg");
+  // Nom d'utilisateur : on corrige en direct ce qui peut l'être (espaces, majuscules, accents)
+  // et on explique clairement ce qui ne va pas, avant même d'enregistrer.
+  const un = $("#un"), unHelp = $("#unHelp");
+  const checkUsername = () => {
+    const raw = un.value;
+    const fixed = raw.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, "_");
+    if (fixed !== raw) {
+      const pos = un.selectionStart;
+      un.value = fixed;
+      try { un.setSelectionRange(pos, pos); } catch { /* */ }
+    }
+    const v = un.value;
+    let problem = "";
+    if (/[^a-z0-9_-]/.test(v)) problem = `Caractère non permis : « ${[...new Set(v.match(/[^a-z0-9_-]/g))].join(" ")} ». Seuls les lettres, chiffres, _ et - sont acceptés.`;
+    else if (v.length < 3) problem = "Au moins 3 caractères.";
+    unHelp.className = "field-help " + (problem ? "bad" : "ok");
+    unHelp.textContent = problem || `✓ Votre page sera …/#/u/${v}` + (fixed !== raw ? "  (espaces remplacés par _)" : "");
+    un.setAttribute("aria-invalid", problem ? "true" : "false");
+    $("#save").disabled = !!problem;
+    return !problem;
+  };
+  un.addEventListener("input", () => { msg.textContent = ""; checkUsername(); });
+  checkUsername();
   $("#save").onclick = async () => {
+    if (!checkUsername()) { un.focus(); return; }
     const patch = { username: $("#un").value.trim().toLowerCase(), display_name: $("#dn").value.trim() || null, bio: $("#bio").value.trim() || null, currency: $("#cur").value };
     if (!/^[a-z0-9_-]{3,24}$/.test(patch.username)) { msg.textContent = "Nom d'utilisateur invalide : 3 à 24 caractères, lettres minuscules, chiffres, _ ou -."; return; }
     try { S.profile = await S.db.updateProfile(patch); msg.textContent = "Enregistré."; renderHeader(); }
-    catch (e) { msg.textContent = /unique|duplicate/i.test(e.message) ? "Ce nom d'utilisateur est déjà pris." : "Erreur : " + e.message; }
+    catch (e) {
+      if (/unique|duplicate/i.test(e.message)) {
+        unHelp.className = "field-help bad"; unHelp.textContent = "Ce nom d'utilisateur est déjà pris. Essayez-en un autre.";
+        un.setAttribute("aria-invalid", "true"); un.focus(); msg.textContent = "";
+      } else msg.textContent = "Erreur : " + e.message;
+    }
   };
   const imsg = $("#imsg");
   $("#file").onchange = async (ev) => {

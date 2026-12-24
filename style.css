@@ -360,3 +360,10 @@ h1 { position: relative; }
 :root[data-theme="light"] .top .avatar { background: var(--accent); border-color: rgba(255, 255, 255, .55); }
 :root[data-theme="light"] .top .dot { box-shadow: 0 0 0 2px #47173a; }
 :root[data-theme="light"] .top::after { background: linear-gradient(90deg, #e0324f, #8f6ae0 60%, transparent); }
+
+/* Aide sous les champs */
+.field-help { margin: 5px 0 0; font-size: .84rem; min-height: 1.2em; }
+.field-help.ok { color: var(--green); }
+.field-help.bad { color: var(--red); font-weight: 600; }
+.form input[aria-invalid="true"] { border-color: var(--red); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
