@@ -1,0 +1,10 @@
+{
+  "name": "cartable-tcg",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test-collecte": "node scripts/collecter-cartes.mjs --test 240",
+    "collecte": "node scripts/collecter-cartes.mjs",
+    "site": "npx --yes http-server -p 8000 -c-1"
+  }
+}
