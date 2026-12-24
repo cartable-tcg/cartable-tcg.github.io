@@ -71,8 +71,11 @@ export class Client {
       if (wait > 0) await sleep(wait);
       this.last = Date.now(); this.count++;
       try {
-        const r = await fetch(url, { headers: { "User-Agent": USER_AGENT, ...headers } });
-        if (r.status === 404) return null;
+        const r = await fetch(url, { headers: { "User-Agent": USER_AGENT, Accept: as === "json" ? "application/json" : "text/html,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.9", ...headers } });
+        if (r.status === 404) {
+          if (!this.warned404) { this.warned404 = true; console.log(`  ⓘ HTTP 404 (${r.headers.get("server") || "?"}) : ${url} — ${(await r.text()).replace(/\s+/g, " ").slice(0, 160)}`); }
+          return null;
+        }
         if (r.status === 429 || r.status >= 500) throw new Error("HTTP " + r.status);
         if (!r.ok) { console.log(`  ⚠ HTTP ${r.status} : ${url}`); return null; }
         this.lastInfo = `HTTP ${r.status}, ${r.headers.get("content-type") || "?"}, serveur ${r.headers.get("server") || "?"}`;
