@@ -63,7 +63,8 @@ async function collect(client, p) {
   const cards = [], seen = new Set();
   for (let page = 1; page <= 100; page++) {
     const html = await client.get(`/cardlist/cardsearch_ex?expansion_name=${encodeURIComponent(p.code)}&view=text&page=${page}`, { headers: XHR });
-    if (html == null) return null;
+    // Après la dernière page, le site peut répondre « 404 » au lieu d'une page vide.
+    if (html == null) { if (page === 1) return null; break; }
     const got = parseCards(html).filter((c) => !seen.has(c.no));
     if (!got.length) { if (page === 1) explain(client, html); break; }
     got.forEach((c) => { seen.add(c.no); cards.push(c); });
